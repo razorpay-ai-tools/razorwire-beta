@@ -31,7 +31,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 MAX_MERMAID_NODES = 7
-MAX_SPOKEN_SECONDS = 240  # a full-fledged architecture walkthrough runs longer; generous ceiling
+MAX_SPOKEN_SECONDS = 360  # a full-fledged architecture walkthrough runs longer; generous ceiling
 _WORDS_PER_SECOND = 160 / 60
 
 # --- limits the renderer imposes -------------------------------------------------

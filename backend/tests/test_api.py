@@ -145,6 +145,9 @@ def test_rejects_runaway_narration():
     say = " ".join([" ".join(["word"] * 25) + "."] * 4)    # 4 sentences, ~100 words
     for scene in data["scenes"]:
         if scene["type"] == "diagram":
+            # One more hop over an existing edge, so the fixture can exceed the ceiling
+            # without adding a node and tripping the node cap instead.
+            scene["steps"].append(dict(scene["steps"][0]))
             for step in scene["steps"]:
                 step["say"] = say
         else:

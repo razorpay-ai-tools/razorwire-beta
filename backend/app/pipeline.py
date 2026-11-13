@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 6
 _MAX_SOURCE_CHARS = 60_000
+_MAX_OUTPUT_TOKENS = 65_536
 
 _SYSTEM = f"""You turn internal Razorpay engineering documents into 60-second vertical explainer videos.
 
@@ -196,18 +197,21 @@ def run_script_stage(
     last_errors: list[str] = ["model produced no tool call"]
 
     for attempt in range(1, MAX_ATTEMPTS + 1):
-        response = client.messages.create(
+        # Thinking-capable models (e.g. glm via the gateway) spend output tokens on
+        # reasoning before the tool call. On a source at the _MAX_SOURCE_CHARS cap that
+        # reasoning alone ran past 16k, so the reply stopped at max_tokens with no tool
+        # call; a full run measured ~46k output tokens. The budget leaves headroom over
+        # that. Streamed because the SDK refuses a non-streaming request whose output
+        # budget could take longer than ten minutes.
+        with client.messages.stream(
             model=settings.anthropic_model,
-            # Thinking-capable models (e.g. glm via the gateway) spend output tokens on
-            # reasoning before the tool call, and a large doc yields a large storyboard,
-            # so 4096 truncated the tool_use mid-JSON ("scenes: Field required"). 16k gives
-            # room for the reasoning plus the full storyboard.
-            max_tokens=16000,
+            max_tokens=_MAX_OUTPUT_TOKENS,
             system=_system_prompt(),
             tools=[tool],
             tool_choice={"type": "tool", "name": _TOOL_NAME},
             messages=messages,
-        )
+        ) as stream:
+            response = stream.get_final_message()
 
         block = next((b for b in response.content if getattr(b, "type", None) == "tool_use"), None)
         if block is None:
